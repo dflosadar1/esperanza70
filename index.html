@@ -41,6 +41,11 @@ dt{display:flex;align-items:center;gap:8px;font-size:14px;font-weight:500;color:
 dd{margin:3px 0 0;font:600 22px/1.2 "Cormorant Garamond",Georgia,serif}
 dd small{display:block;margin-top:3px;font:400 15px/1.4 Jost,system-ui,sans-serif;color:var(--soft)}
 .ic{width:18px;height:18px;flex:none;fill:none;stroke:var(--gold);stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round}
+.seat{display:flex;align-items:center;gap:16px;padding:12px 18px;border:1.5px dashed var(--gold2);border-radius:12px;background:#fff7ea}
+.seat-n{flex:none;font:600 48px/1 "Cormorant Garamond",Georgia,serif;color:var(--mag);font-variant-numeric:tabular-nums}
+.seat p{margin:0;font-size:15px;line-height:1.35;color:var(--soft)}
+.seat p span{display:block}
+.seat strong{display:block;font:600 22px/1.2 "Cormorant Garamond",Georgia,serif;color:var(--ink)}
 .stamp{position:relative;padding:16px 20px 18px;border:2px solid var(--mag);border-radius:12px;transform:rotate(-1.5deg);box-shadow:inset 0 0 0 4px var(--card),inset 0 0 0 5px color-mix(in srgb,var(--mag) 45%,transparent)}
 .stamp b{display:flex;align-items:center;gap:10px;margin-bottom:6px;font:600 23px/1.1 "Cormorant Garamond",Georgia,serif;color:var(--mag)}
 .stamp .ic{width:28px;height:28px;stroke:var(--mag)}
@@ -248,7 +253,7 @@ body.noscroll{overflow:hidden}
       <polygon points="100,0 53,38 100,70" fill="#f1e5d6"/>
       <polygon points="0,70 50,33 100,70" fill="#eee0cf"/>
       <path d="M0 0 47 38M100 0 53 38M0 70 50 33 100 70" fill="none" stroke="#b08d6a" stroke-opacity=".28" stroke-width=".3"/>
-      <text x="50" y="62.5" text-anchor="middle" font-family="'Great Vibes',cursive" font-size="8.5" fill="#b0125d">Para ti</text>
+      <text id="e-para" x="50" y="62.5" text-anchor="middle" font-family="'Great Vibes',cursive" font-size="8.5" fill="#b0125d">Para ti</text>
     </svg>
     <span class="e-flap">
       <svg class="f-out" viewBox="0 0 100 42" preserveAspectRatio="none" aria-hidden="true"><polygon points="0,0 100,0 50,42" fill="url(#flapg)"/><path d="M0 0 50 42 100 0" fill="none" stroke="#c9a24a" stroke-width=".45"/></svg>
@@ -282,6 +287,10 @@ body.noscroll{overflow:hidden}
       </section>
 
       <section class="info">
+        <div class="seat" id="seat" hidden>
+          <b class="seat-n" id="seat-n">1</b>
+          <p><span>Invitación para</span><strong id="seat-name"></strong><span id="seat-l">puestos reservados para ustedes</span></p>
+        </div>
         <dl>
           <div>
             <dt><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="5" width="17" height="15.5" rx="2"/><path d="M3.5 10h17M8 3v4M16 3v4"/></svg>Fecha</dt>
@@ -402,7 +411,7 @@ body.noscroll{overflow:hidden}
         </div>
       </fieldset>
       <div class="rf-row" id="r-people-row">
-        <label for="r-people">¿Cuántas personas vienen en total, contándote a ti?</label>
+        <label for="r-people">¿Cuántas personas vienen en total, contándote a ti? <span id="r-max"></span></label>
         <div class="stepper">
           <button type="button" id="r-minus" aria-label="Una persona menos">−</button>
           <input id="r-people" type="number" inputmode="numeric" min="1" max="20" value="1">
@@ -465,13 +474,14 @@ body.noscroll{overflow:hidden}
   $('r-when').textContent = CONFIG.horaTexto;
 
   // Conexión con las hojas de Google (Apps Script)
-  const api = async data => {
+  const api = async (data, query) => {
     if (!CONFIG.api) throw new Error('sin-api');
     const ctrl = new AbortController(), t = setTimeout(() => ctrl.abort(), 20000);
+    const url = CONFIG.api + (query ? (CONFIG.api.includes('?') ? '&' : '?') + new URLSearchParams(query) : '');
     try {
       const r = data
-        ? await fetch(CONFIG.api, { method: 'POST', body: JSON.stringify(data), signal: ctrl.signal })
-        : await fetch(CONFIG.api, { signal: ctrl.signal });
+        ? await fetch(url, { method: 'POST', body: JSON.stringify(data), signal: ctrl.signal })
+        : await fetch(url, { signal: ctrl.signal });
       const j = await r.json();
       if (!j.ok) throw new Error(j.error || 'error');
       return j;
@@ -480,6 +490,10 @@ body.noscroll{overflow:hidden}
     }
   };
   if (CONFIG.api) $('draft-note').hidden = true;
+
+  // Invitación personalizada: el enlace trae ?i=CÓDIGO (nombre y puestos viven en la hoja Invitados)
+  const code = (new URLSearchParams(location.search).get('i') || '').toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 8);
+  let invitado = null, maxP = 20;
 
   // Cuenta regresiva
   const pad = n => String(n).padStart(2, '0');
@@ -620,10 +634,10 @@ body.noscroll{overflow:hidden}
   const rsvpDlg = $('rsvp-dlg'), rForm = $('rsvp-form'), rHint = $('r-hint'), rSend = $('r-send'), rPeople = $('r-people');
   const asisteVal = () => (rForm.querySelector('input[name="asiste"]:checked') || {}).value;
   const syncRsvp = () => { $('r-people-row').hidden = asisteVal() === 'no'; };
-  const clampP = v => Math.max(1, Math.min(20, parseInt(v, 10) || 1));
+  const clampP = v => Math.max(1, Math.min(maxP, parseInt(v, 10) || 1));
   rForm.addEventListener('change', syncRsvp);
   $('r-minus').addEventListener('click', () => { rPeople.value = Math.max(1, clampP(rPeople.value) - 1); });
-  $('r-plus').addEventListener('click', () => { rPeople.value = Math.min(20, clampP(rPeople.value) + 1); });
+  $('r-plus').addEventListener('click', () => { rPeople.value = Math.min(maxP, clampP(rPeople.value) + 1); });
   $('rsvp').addEventListener('click', () => {
     rForm.hidden = false;
     $('rsvp-t').hidden = false;
@@ -651,13 +665,15 @@ body.noscroll{overflow:hidden}
         personas: asiste === 'no' ? 0 : clampP(rPeople.value),
         telefono: $('r-phone').value.trim(),
         comentario: $('r-note').value.trim(),
+        codigo: invitado ? invitado.codigo : '',
         web: $('r-web').value
       });
       const first = nombre.split(' ')[0];
       $('done-t').textContent = asiste === 'no' ? 'Gracias por avisarnos' : '¡Gracias, ' + first + '!';
       $('done-p').textContent = asiste === 'no'
         ? 'Te vamos a extrañar, ' + first + '. Si quieres, déjale un mensaje a Panchita en el muro.'
-        : 'Tu confirmación quedó guardada. Te esperamos el sábado 2 de enero a las ' + CONFIG.horaTexto + ' con tu mejor sonrisa.';
+        : 'Tu confirmación quedó guardada' + (invitado ? ' para ' + clampP(rPeople.value) + (clampP(rPeople.value) === 1 ? ' persona' : ' personas') : '')
+          + '. Te esperamos el sábado 2 de enero a las ' + CONFIG.horaTexto + ' con tu mejor sonrisa.';
       $('done-msg').hidden = asiste !== 'no';
       rForm.hidden = true;
       $('rsvp-t').hidden = true;
@@ -665,6 +681,7 @@ body.noscroll{overflow:hidden}
       $('done-t').focus({ preventScroll: true });
       if (asiste !== 'no') pour(40);
       rForm.reset();
+      if (invitado) { $('r-name').value = invitado.nombre; rPeople.value = invitado.puestos; }
       syncRsvp();
     } catch (err) {
       rHint.textContent = err.message === 'sin-api'
@@ -914,10 +931,32 @@ body.noscroll{overflow:hidden}
     }
   });
 
-  // Cargar los mensajes guardados en la hoja
+  // Personalizar con los datos de la invitación
+  const personalize = inv => {
+    const nombre = String(inv.nombre || '').trim().slice(0, 60);
+    const puestos = Math.max(1, Math.min(20, parseInt(inv.puestos, 10) || 1));
+    if (!nombre) return;
+    invitado = { nombre, puestos, codigo: code };
+    maxP = puestos;
+    const para = $('e-para');
+    para.textContent = 'Para ' + nombre;
+    para.setAttribute('font-size', Math.min(8.5, 8.5 * 20 / para.textContent.length).toFixed(2));
+    $('seat-n').textContent = puestos;
+    $('seat-name').textContent = nombre;
+    $('seat-l').textContent = puestos === 1 ? 'puesto reservado para ti' : 'puestos reservados para ustedes';
+    $('seat').hidden = false;
+    rPeople.max = puestos;
+    rPeople.value = puestos;
+    $('r-max').textContent = '(máximo ' + puestos + ')';
+    if (!$('r-name').value.trim()) $('r-name').value = nombre;
+    if (!nameEl.value.trim()) nameEl.value = nombre;
+  };
+
+  // Cargar los mensajes guardados en la hoja (y la invitación, si el enlace trae código)
   if (CONFIG.api) {
-    api().then(j => {
+    api(null, code ? { i: code } : null).then(j => {
       mensajes = (j.mensajes || []).filter(m => m && m.texto).reverse();
+      if (j.invitado) personalize(j.invitado);
       drawBloom();
       renderMsgs();
       syncMsg();

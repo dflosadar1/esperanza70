@@ -1,18 +1,25 @@
 /**
  * Invitación: los 70 años de Esperanza (Panchita)
  * Conecta la invitación con dos hojas de Google en tu Drive:
- *   - "Fiesta 70 Panchita – Confirmaciones"  (con una pestaña de Resumen)
+ *   - "Fiesta 70 Panchita – Confirmaciones"  (pestañas Invitados, Confirmaciones y Resumen)
  *   - "Fiesta 70 Panchita – Mensajes"         (columna "Mostrar" para ocultar mensajes)
  *
  * Cómo instalarlo (una sola vez):
  *   1. Entra a https://script.google.com, crea un proyecto nuevo y pega este código.
  *   2. Arriba, elige la función "crearHojas" y pulsa "Ejecutar". Acepta los permisos.
  *      Se crean las dos hojas en tu Drive (los enlaces quedan en el registro de ejecución).
+ *      Si ya la habías ejecutado con una versión anterior, ejecútala otra vez:
+ *      no borra nada, solo agrega lo que falta (la pestaña Invitados).
  *   3. Implementar > Nueva implementación > tipo "Aplicación web".
  *        Ejecutar como: Yo
  *        Quién tiene acceso: Cualquier persona
  *      Pulsa "Implementar" y copia la URL que termina en /exec.
  *   4. Pega esa URL en la invitación (CONFIG.api) o envíasela a Claude.
+ *
+ * Invitaciones personalizadas:
+ *   En la pestaña "Invitados" escribe el nombre como aparecerá en la invitación
+ *   (por ejemplo "Familia Rodríguez") y cuántos puestos tiene. El código y el enlace
+ *   para enviar se crean solos. Si algún código no aparece, ejecuta "generarCodigos".
  *
  * Si cambias este código después, usa Implementar > Gestionar implementaciones >
  * editar (lápiz) > Versión: "Nueva versión", para que la misma URL use el código nuevo.
@@ -20,6 +27,7 @@
 
 const NOMBRE_CONFIRMACIONES = 'Fiesta 70 Panchita – Confirmaciones';
 const NOMBRE_MENSAJES = 'Fiesta 70 Panchita – Mensajes';
+const URL_INVITACION = 'https://dflosadar1.github.io/esperanza70/';
 const COLOR = '#b0125d';
 
 function crearHojas() {
@@ -29,10 +37,11 @@ function crearHojas() {
   if (!idA) {
     const ss = SpreadsheetApp.create(NOMBRE_CONFIRMACIONES);
     const sh = ss.getSheets()[0].setName('Confirmaciones');
-    sh.appendRow(['Fecha', 'Nombre', '¿Asiste?', 'Personas', 'Teléfono', 'Comentario']);
+    sh.appendRow(['Fecha', 'Nombre', '¿Asiste?', 'Personas', 'Teléfono', 'Comentario', 'Código', 'Invitación']);
     encabezado(sh);
     sh.setColumnWidth(2, 200);
     sh.setColumnWidth(6, 320);
+    sh.setColumnWidth(8, 200);
     sh.getRange('A2:A').setNumberFormat('dd/mm/yyyy hh:mm');
 
     const res = ss.insertSheet('Resumen');
@@ -49,11 +58,12 @@ function crearHojas() {
     res.getRange('B5').setFormula('=SUMIF(Confirmaciones!C2:C,"Sí",Confirmaciones!D2:D)');
     res.getRange('A1').setFontWeight('bold').setFontSize(14).setFontColor(COLOR);
     res.getRange('A5:B5').setFontWeight('bold');
-    res.setColumnWidth(1, 240);
+    res.setColumnWidth(1, 260);
 
     idA = ss.getId();
     props.setProperty('ID_CONFIRMACIONES', idA);
   }
+  prepararInvitados(SpreadsheetApp.openById(idA));
 
   let idM = props.getProperty('ID_MENSAJES');
   if (!idM) {
@@ -69,8 +79,97 @@ function crearHojas() {
     props.setProperty('ID_MENSAJES', idM);
   }
 
-  Logger.log('Confirmaciones: ' + SpreadsheetApp.openById(idA).getUrl());
+  Logger.log('Confirmaciones e invitados: ' + SpreadsheetApp.openById(idA).getUrl());
   Logger.log('Mensajes: ' + SpreadsheetApp.openById(idM).getUrl());
+}
+
+/** Crea la pestaña Invitados y lo que necesita (se puede ejecutar varias veces). */
+function prepararInvitados(ss) {
+  const conf = ss.getSheetByName('Confirmaciones');
+  if (!conf.getRange('G1').getValue()) {
+    conf.getRange('G1:H1').setValues([['Código', 'Invitación']]);
+    encabezado(conf);
+  }
+
+  let inv = ss.getSheetByName('Invitados');
+  if (!inv) {
+    inv = ss.insertSheet('Invitados', 0);
+    inv.getRange('A1:F1').setValues([['Nombre en la invitación', 'Puestos', 'Código', 'Enlace para enviar', 'Respuesta', 'Personas confirmadas']]);
+    encabezado(inv);
+    inv.getRange('D2').setFormula('=MAP(C2:C, LAMBDA(c, IF(c="", "", "' + URL_INVITACION + '?i=" & c)))');
+    inv.getRange('E2').setFormula('=MAP(C2:C, LAMBDA(c, IF(c="", "", IFERROR(INDEX(FILTER(Confirmaciones!C2:C, Confirmaciones!G2:G=c), COUNTIF(Confirmaciones!G2:G, c)), "Pendiente"))))');
+    inv.getRange('F2').setFormula('=MAP(C2:C, LAMBDA(c, IF(c="", "", IFERROR(INDEX(FILTER(Confirmaciones!D2:D, Confirmaciones!G2:G=c), COUNTIF(Confirmaciones!G2:G, c)), ""))))');
+    inv.setColumnWidth(1, 240);
+    inv.setColumnWidth(3, 90);
+    inv.setColumnWidth(4, 380);
+    inv.setColumnWidth(5, 110);
+    inv.setColumnWidth(6, 170);
+    inv.getRange('A1').setNote('Escribe el nombre como aparecerá en la invitación (por ejemplo "Familia Rodríguez") y en la columna B cuántos puestos tiene. El código y el enlace se crean solos.');
+  }
+
+  const res = ss.getSheetByName('Resumen');
+  if (res && !res.getRange('A7').getValue()) {
+    res.getRange('A7:A9').setValues([['Invitaciones creadas'], ['Invitaciones sin responder'], ['Puestos reservados en total']]);
+    res.getRange('B7').setFormula('=COUNTA(Invitados!C2:C)');
+    res.getRange('B8').setFormula('=COUNTIF(Invitados!E2:E,"Pendiente")');
+    res.getRange('B9').setFormula('=SUM(Invitados!B2:B)');
+  }
+
+  const existe = ScriptApp.getProjectTriggers().some(t => t.getHandlerFunction() === 'alEditar');
+  if (!existe) ScriptApp.newTrigger('alEditar').forSpreadsheet(ss).onEdit().create();
+
+  completarCodigos(inv);
+}
+
+/** Se ejecuta sola al editar la hoja: crea los códigos que falten en Invitados. */
+function alEditar(e) {
+  const sh = e && e.range && e.range.getSheet();
+  if (sh && sh.getName() === 'Invitados') completarCodigos(sh);
+}
+
+/** Por si hace falta a mano: crea los códigos que falten. */
+function generarCodigos() {
+  const id = PropertiesService.getScriptProperties().getProperty('ID_CONFIRMACIONES');
+  completarCodigos(SpreadsheetApp.openById(id).getSheetByName('Invitados'));
+}
+
+function completarCodigos(sh) {
+  const n = sh.getLastRow() - 1;
+  if (n < 1) return;
+  const filas = sh.getRange(2, 1, n, 3).getValues();
+  const usados = new Set(filas.map(r => String(r[2]).trim()).filter(Boolean));
+  let cambio = false;
+  filas.forEach(r => {
+    if (String(r[0]).trim() && !String(r[2]).trim()) {
+      let c;
+      do { c = codigo(); } while (usados.has(c));
+      usados.add(c);
+      r[2] = c;
+      cambio = true;
+    }
+  });
+  if (cambio) sh.getRange(2, 3, n, 1).setValues(filas.map(r => [r[2]]));
+}
+
+function codigo() {
+  const letras = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
+  let s = '';
+  for (let i = 0; i < 5; i++) s += letras.charAt(Math.floor(Math.random() * letras.length));
+  return s;
+}
+
+/** Busca un código en Invitados. Devuelve {nombre, puestos, codigo} o null. */
+function buscarInvitado(props, cod) {
+  const c = String(cod || '').toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 8);
+  if (!c) return null;
+  const sh = SpreadsheetApp.openById(props.getProperty('ID_CONFIRMACIONES')).getSheetByName('Invitados');
+  if (!sh) return null;
+  const n = sh.getLastRow() - 1;
+  if (n < 1) return null;
+  const fila = sh.getRange(2, 1, n, 3).getValues()
+    .find(r => String(r[2]).trim().toUpperCase() === c && String(r[0]).trim());
+  if (!fila) return null;
+  return { nombre: String(fila[0]).trim(), puestos: Math.max(1, Math.min(20, parseInt(fila[1], 10) || 1)), codigo: c };
 }
 
 /** Recibe confirmaciones y mensajes desde la invitación. */
@@ -91,9 +190,12 @@ function doPost(e) {
       let personas = Math.max(0, Math.min(20, parseInt(d.personas, 10) || 0));
       if (asiste === 'Sí' && personas < 1) personas = 1;
       if (asiste === 'No') personas = 0;
+      const inv = buscarInvitado(props, d.codigo);
+      if (inv && personas > inv.puestos) personas = inv.puestos;
       const sh = SpreadsheetApp.openById(props.getProperty('ID_CONFIRMACIONES')).getSheetByName('Confirmaciones');
-      sh.appendRow([ahora, texto(nombre), asiste, personas, texto(limpiar(d.telefono, 30)), texto(limpiar(d.comentario, 500, true))]);
-      return json({ ok: true });
+      sh.appendRow([ahora, texto(nombre), asiste, personas, texto(limpiar(d.telefono, 30)), texto(limpiar(d.comentario, 500, true)),
+        inv ? inv.codigo : '', inv ? texto(inv.nombre) : '']);
+      return json({ ok: true, personas: personas });
     }
 
     if (d.tipo === 'mensaje') {
@@ -114,17 +216,29 @@ function doPost(e) {
   }
 }
 
-/** Devuelve solo los mensajes marcados como "Mostrar". Nunca devuelve las confirmaciones. */
-function doGet() {
+/**
+ * Devuelve los mensajes marcados como "Mostrar" y, si el enlace trae ?i=CÓDIGO,
+ * el nombre y los puestos de esa invitación. Nunca devuelve las confirmaciones
+ * ni la lista de invitados.
+ */
+function doGet(e) {
   try {
-    const id = PropertiesService.getScriptProperties().getProperty('ID_MENSAJES');
-    const sh = SpreadsheetApp.openById(id).getSheetByName('Mensajes');
+    const props = PropertiesService.getScriptProperties();
+    const sh = SpreadsheetApp.openById(props.getProperty('ID_MENSAJES')).getSheetByName('Mensajes');
     const n = sh.getLastRow() - 1;
     const filas = n > 0 ? sh.getRange(2, 1, n, 4).getValues() : [];
-    const mensajes = filas
-      .filter(r => r[3] === true && String(r[2]).trim())
-      .map(r => ({ nombre: String(r[1]), texto: String(r[2]) }));
-    return json({ ok: true, mensajes: mensajes });
+    const salida = {
+      ok: true,
+      mensajes: filas
+        .filter(r => r[3] === true && String(r[2]).trim())
+        .map(r => ({ nombre: String(r[1]), texto: String(r[2]) }))
+    };
+    const cod = e && e.parameter && e.parameter.i;
+    if (cod) {
+      const inv = buscarInvitado(props, cod);
+      if (inv) salida.invitado = { nombre: inv.nombre, puestos: inv.puestos };
+    }
+    return json(salida);
   } catch (err) {
     return json({ ok: false, error: String(err), mensajes: [] });
   }

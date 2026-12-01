@@ -19,6 +19,19 @@ sábado 2 de enero de 2027, 8:00 p. m., Salón de Eventos Magenta, Neiva.
 4. Pulsa **Implementar** y copia la URL que termina en `/exec`.
 5. En `index.html`, pega esa URL en `CONFIG.api` (o envíasela a Claude para que lo haga).
 
+## Invitaciones personalizadas
+
+En la hoja **Fiesta 70 Panchita – Confirmaciones**, pestaña **Invitados**:
+
+1. Escribe en la columna A el nombre como aparecerá en la invitación (por ejemplo *Familia Rodríguez*).
+2. Escribe en la columna B cuántos puestos tiene.
+3. El código (columna C) y el **enlace para enviar** (columna D) se crean solos.
+   Si un código no aparece, ejecuta la función `generarCodigos` en Apps Script.
+4. Las columnas E y F muestran si esa invitación ya respondió y cuántas personas confirmó.
+
+Quien abre un enlace personalizado ve "Para Familia Rodríguez" en el sobre, los puestos reservados en la tarjeta,
+y no puede confirmar más personas de las asignadas. El enlace general (sin código) sigue funcionando como antes.
+
 ## Qué ve cada quien
 
 - Los invitados solo pueden **enviar** confirmaciones y mensajes, y **leer** los mensajes marcados como *Mostrar*.
