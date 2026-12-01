@@ -41,6 +41,11 @@ dt{display:flex;align-items:center;gap:8px;font-size:14px;font-weight:500;color:
 dd{margin:3px 0 0;font:600 22px/1.2 "Cormorant Garamond",Georgia,serif}
 dd small{display:block;margin-top:3px;font:400 15px/1.4 Jost,system-ui,sans-serif;color:var(--soft)}
 .ic{width:18px;height:18px;flex:none;fill:none;stroke:var(--gold);stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round}
+.secret{grid-column:1/-1;display:flex;align-items:center;justify-content:center;flex-wrap:wrap;gap:8px 14px;width:100%;max-width:780px;margin:0 auto;padding:12px 22px;border:1.5px solid var(--gold2);border-radius:16px;background:var(--bg);color:#fbeaf1;text-align:center}
+.secret svg{width:30px;height:30px;flex:none;fill:none;stroke:var(--gold2);stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round}
+.secret p{margin:0;font-size:15.5px;line-height:1.4;max-width:620px}
+.secret b{display:inline-block;margin-right:6px;font:600 23px/1.2 "Cormorant Garamond",Georgia,serif;color:#fff}
+.env-s{font:400 clamp(26px,6vw,32px)/1.1 "Great Vibes",cursive;color:var(--gold2)!important}
 .seat{display:flex;align-items:center;gap:16px;padding:12px 18px;border:1.5px dashed var(--gold2);border-radius:12px;background:#fff7ea}
 .seat-n{flex:none;font:600 48px/1 "Cormorant Garamond",Georgia,serif;color:var(--mag);font-variant-numeric:tabular-nums}
 .seat p{margin:0;font-size:15px;line-height:1.35;color:var(--soft)}
@@ -271,6 +276,7 @@ body.noscroll{overflow:hidden}
     </svg>
     <span class="e-sparks" id="e-sparks" aria-hidden="true"></span>
   </button>
+  <p class="env-s">Shh… es una fiesta sorpresa</p>
   <p class="env-h">Toca el sobre para abrirla</p>
 </div>
 
@@ -278,6 +284,10 @@ body.noscroll{overflow:hidden}
   <article class="card" aria-label="Invitación a los 70 años de Esperanza Ramos">
     <svg class="vine" id="v1" aria-hidden="true"></svg>
     <div class="in">
+      <div class="secret" role="note">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9.5"/><path d="M8.8 9.6v.6M15.2 9.6v.6M9.6 15.6h1.6M12.8 15.6h1.6"/><path d="M12 11.5v8" stroke-width="2.6"/></svg>
+        <p><b>¡Es una fiesta sorpresa!</b>Panchita no sabe nada: por favor no le cuentes ni lo comentes donde ella pueda enterarse.</p>
+      </div>
       <section class="hero">
         <p class="lead">Con mucha alegría te invitamos a celebrar los</p>
         <p class="n70">70</p>
@@ -470,7 +480,7 @@ body.noscroll{overflow:hidden}
     + '&text=' + encodeURIComponent('70 años de Esperanza Ramos')
     + '&dates=' + utc(start) + '/' + utc(end)
     + '&location=' + encodeURIComponent(LUGAR)
-    + '&details=' + encodeURIComponent('Código de vestuario: casual elegante. Requisito obligatorio: una sonrisa gigante y muchas ganas de bailar con la cumpleañera.');
+    + '&details=' + encodeURIComponent('Fiesta sorpresa: no le cuentes nada a Panchita. Código de vestuario: casual elegante. Requisito obligatorio: una sonrisa gigante y muchas ganas de bailar con la cumpleañera.');
   $('r-when').textContent = CONFIG.horaTexto;
 
   // Conexión con las hojas de Google (Apps Script)
@@ -673,7 +683,7 @@ body.noscroll{overflow:hidden}
       $('done-p').textContent = asiste === 'no'
         ? 'Te vamos a extrañar, ' + first + '. Si quieres, déjale un mensaje a Panchita en el muro.'
         : 'Tu confirmación quedó guardada' + (invitado ? ' para ' + clampP(rPeople.value) + (clampP(rPeople.value) === 1 ? ' persona' : ' personas') : '')
-          + '. Te esperamos el sábado 2 de enero a las ' + CONFIG.horaTexto + ' con tu mejor sonrisa.';
+          + '. Te esperamos el sábado 2 de enero a las ' + CONFIG.horaTexto + ' con tu mejor sonrisa. Recuerda que es sorpresa: no le cuentes nada a Panchita.';
       $('done-msg').hidden = asiste !== 'no';
       rForm.hidden = true;
       $('rsvp-t').hidden = true;
