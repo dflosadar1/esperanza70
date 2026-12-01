@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Los 70 de Esperanza</title>
+<title>Una invitación especial</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,500;0,600;1,500&family=Great+Vibes&family=Jost:wght@400;500&display=swap">
@@ -74,6 +74,16 @@ dd small{display:block;margin-top:3px;font:400 15px/1.4 Jost,system-ui,sans-seri
 .pt{position:absolute;top:-40px;opacity:0;animation-name:fall;animation-timing-function:linear;animation-fill-mode:both}
 @keyframes fall{0%{opacity:0;transform:translate(0,0) rotate(0)}8%{opacity:1}100%{opacity:1;transform:translate(var(--x),112vh) rotate(var(--r))}}
 body.locked{overflow:hidden}
+.gate{position:fixed;inset:0;z-index:45;display:grid;place-items:center;align-content:center;gap:14px;padding:24px max(20px,6vw);background-color:var(--bg);background-image:radial-gradient(90% 60% at 50% 42%,var(--bg2),transparent 70%);color:#f7e3ec;text-align:center;transition:opacity .6s ease}
+.gate.gone{opacity:0;pointer-events:none}
+.gate svg{width:64px;height:64px}
+.gate-f{animation:spin 3.2s linear infinite}
+.gate.err .gate-f{animation:none}
+.gate-l{fill:none;stroke:var(--gold2);stroke-width:1.5;stroke-linecap:round;stroke-linejoin:round}
+.gate-t{margin:0;font:400 clamp(38px,9vw,52px)/1.1 "Great Vibes",cursive;color:#fff}
+.gate-p{margin:0;max-width:26em;font-size:16px;line-height:1.5}
+.gate .btn{margin-top:6px;border-color:var(--gold2);color:#fff}
+@keyframes spin{to{transform:rotate(360deg)}}
 .env-wrap{position:fixed;inset:0;z-index:20;display:grid;place-items:center;align-content:center;gap:22px;padding:24px 16px;background-color:var(--bg);background-image:radial-gradient(90% 60% at 50% 42%,var(--bg2),transparent 70%);transition:opacity .6s ease}
 .env-wrap p{margin:0;text-align:center;color:#f7e3ec;transition:opacity .4s ease}
 .env-t{font:400 clamp(40px,9vw,56px)/1.1 "Great Vibes",cursive;color:#fff!important}
@@ -226,7 +236,7 @@ body.noscroll{overflow:hidden}
 .music[aria-pressed=true]::after{content:"";position:absolute;inset:-6px;border:1.5px solid var(--gold2);border-radius:50%;opacity:0;animation:mring 2.2s ease-out infinite}
 .music:focus-visible{outline:3px solid var(--gold2);outline-offset:3px}
 @keyframes mring{0%{transform:scale(.85);opacity:.8}100%{transform:scale(1.35);opacity:0}}
-@media(prefers-reduced-motion:reduce){.rain{display:none}.btn{transition:none}main{transition:opacity 1s ease}body.locked main{transform:none}.env,.e-ring,.to-wall .tw-c,.sheet-in,.music::after{animation:none}}
+@media(prefers-reduced-motion:reduce){.rain{display:none}.btn{transition:none}main{transition:opacity 1s ease}body.locked main{transform:none}.env,.e-ring,.to-wall .tw-c,.sheet-in,.music::after,.gate-f{animation:none}}
 </style>
 </head>
 <body>
@@ -240,6 +250,13 @@ body.noscroll{overflow:hidden}
   </defs>
 </svg>
 
+<div class="gate" id="gate" role="status" aria-live="polite">
+  <svg class="gate-f" id="gate-f" viewBox="-34 -34 68 68" aria-hidden="true"><use href="#bl" style="fill:#e0438a"/></svg>
+  <svg class="gate-l" id="gate-l" viewBox="0 0 24 24" aria-hidden="true" hidden><rect x="5" y="10.5" width="14" height="10" rx="2"/><path d="M8 10.5V8a4 4 0 0 1 8 0v2.5M12 14.5v2.5"/></svg>
+  <p class="gate-t" id="gate-t">Un momento…</p>
+  <p class="gate-p" id="gate-p">Estamos abriendo tu invitación.</p>
+  <button class="btn" id="gate-retry" type="button" hidden>Intentar de nuevo</button>
+</div>
 <div class="env-wrap" id="env-wrap">
   <p class="env-t">Tienes una invitación</p>
   <button class="env" id="env" type="button" aria-label="Abrir la invitación">
@@ -962,15 +979,49 @@ body.noscroll{overflow:hidden}
     if (!nameEl.value.trim()) nameEl.value = nombre;
   };
 
-  // Cargar los mensajes guardados en la hoja (y la invitación, si el enlace trae código)
-  if (CONFIG.api) {
-    api(null, code ? { i: code } : null).then(j => {
+  // Puerta: la invitación solo se abre con un enlace personal válido (?i=CÓDIGO de la hoja Invitados).
+  // La pantalla de bloqueo no menciona la fiesta para no arruinar la sorpresa.
+  const gate = $('gate');
+  const TITULO = 'Los 70 de Esperanza';
+  const GATE = {
+    loading: ['Un momento…', 'Estamos abriendo tu invitación.'],
+    locked: ['Invitación personal', 'Esta invitación solo se abre con el enlace personal que te enviaron. Ábrelo tal como te llegó, sin cambiarlo.'],
+    error: ['No pudimos abrir tu invitación', 'Revisa tu conexión a internet e inténtalo de nuevo.']
+  };
+  const setGate = st => {
+    $('gate-t').textContent = GATE[st][0];
+    $('gate-p').textContent = GATE[st][1];
+    $('gate-f').toggleAttribute('hidden', st === 'locked');
+    $('gate-l').toggleAttribute('hidden', st !== 'locked');
+    $('gate-retry').hidden = st !== 'error';
+    gate.classList.toggle('err', st === 'error');
+  };
+  const openGate = () => {
+    document.title = TITULO;
+    wrap.inert = false;
+    gate.classList.add('gone');
+    setTimeout(() => { gate.hidden = true; }, 650);
+  };
+  const check = () => {
+    if (!code) { setGate('locked'); return; }
+    setGate('loading');
+    api(null, { i: code }).then(j => {
+      if (!j.invitado) { setGate('locked'); return; }
       mensajes = (j.mensajes || []).filter(m => m && m.texto).reverse();
-      if (j.invitado) personalize(j.invitado);
+      personalize(j.invitado);
       drawBloom();
       renderMsgs();
       syncMsg();
-    }).catch(() => {});
+      openGate();
+    }).catch(() => setGate('error'));
+  };
+  $('gate-retry').addEventListener('click', check);
+  if (CONFIG.api) {
+    wrap.inert = true;
+    check();
+  } else {
+    gate.hidden = true;  // vista previa sin conexión a Google: se muestra completa
+    document.title = TITULO;
   }
   syncMsg();
 }

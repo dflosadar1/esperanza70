@@ -30,7 +30,12 @@ En la hoja **Fiesta 70 Panchita – Confirmaciones**, pestaña **Invitados**:
 4. Las columnas E y F muestran si esa invitación ya respondió y cuántas personas confirmó.
 
 Quien abre un enlace personalizado ve "Para Familia Rodríguez" en el sobre, los puestos reservados en la tarjeta,
-y no puede confirmar más personas de las asignadas. El enlace general (sin código) sigue funcionando como antes.
+y no puede confirmar más personas de las asignadas.
+
+**La invitación solo se abre con un enlace personal válido.** El enlace general (sin código), o uno con un código
+que no está en la hoja, muestra una pantalla de "Invitación personal" que no menciona la fiesta. Si borras una fila
+de Invitados, ese enlace queda bloqueado. Es un bloqueo de la página: los datos de la fiesta siguen en el código de
+`index.html`, que es público en GitHub.
 
 ## Qué ve cada quien
 
