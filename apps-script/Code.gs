@@ -94,17 +94,18 @@ function prepararInvitados(ss) {
   let inv = ss.getSheetByName('Invitados');
   if (!inv) {
     inv = ss.insertSheet('Invitados', 0);
-    inv.getRange('A1:F1').setValues([['Nombre en la invitación', 'Puestos', 'Código', 'Enlace para enviar', 'Respuesta', 'Personas confirmadas']]);
-    encabezado(inv);
-    inv.getRange('D2').setFormula('=MAP(C2:C, LAMBDA(c, IF(c="", "", "' + URL_INVITACION + '?i=" & c)))');
-    inv.getRange('E2').setFormula('=MAP(C2:C, LAMBDA(c, IF(c="", "", IFERROR(INDEX(FILTER(Confirmaciones!C2:C, Confirmaciones!G2:G=c), COUNTIF(Confirmaciones!G2:G, c)), "Pendiente"))))');
-    inv.getRange('F2').setFormula('=MAP(C2:C, LAMBDA(c, IF(c="", "", IFERROR(INDEX(FILTER(Confirmaciones!D2:D, Confirmaciones!G2:G=c), COUNTIF(Confirmaciones!G2:G, c)), ""))))');
+    inv.getRange('A1:C1').setValues([['Nombre en la invitación', 'Puestos', 'Código']]);
     inv.setColumnWidth(1, 240);
     inv.setColumnWidth(3, 90);
     inv.setColumnWidth(4, 380);
     inv.setColumnWidth(5, 110);
     inv.setColumnWidth(6, 170);
     inv.getRange('A1').setNote('Escribe el nombre como aparecerá en la invitación (por ejemplo "Familia Rodríguez") y en la columna B cuántos puestos tiene. El código y el enlace se crean solos.');
+  }
+  // Las fórmulas viven en el encabezado (fila 1): así no se pierden al borrar o copiar filas de invitados
+  if (!inv.getRange('D1').getFormula()) {
+    inv.getRange('D2:F2').clearContent();
+    formulasInvitados(inv);
   }
 
   const res = ss.getSheetByName('Resumen');
@@ -119,6 +120,13 @@ function prepararInvitados(ss) {
   if (!existe) ScriptApp.newTrigger('alEditar').forSpreadsheet(ss).onEdit().create();
 
   completarCodigos(inv);
+}
+
+function formulasInvitados(inv) {
+  inv.getRange('D1').setFormula('={"Enlace para enviar"; MAP(C2:C, LAMBDA(c, IF(c="", "", "' + URL_INVITACION + '?i=" & c)))}');
+  inv.getRange('E1').setFormula('={"Respuesta"; MAP(C2:C, LAMBDA(c, IF(c="", "", IFERROR(INDEX(FILTER(Confirmaciones!C2:C, Confirmaciones!G2:G=c), COUNTIF(Confirmaciones!G2:G, c)), "Pendiente"))))}');
+  inv.getRange('F1').setFormula('={"Personas confirmadas"; MAP(C2:C, LAMBDA(c, IF(c="", "", IFERROR(INDEX(FILTER(Confirmaciones!D2:D, Confirmaciones!G2:G=c), COUNTIF(Confirmaciones!G2:G, c)), ""))))}');
+  encabezado(inv);
 }
 
 /** Se ejecuta sola al editar la hoja: crea los códigos que falten en Invitados. */
@@ -137,16 +145,18 @@ function completarCodigos(sh) {
   const n = sh.getLastRow() - 1;
   if (n < 1) return;
   const filas = sh.getRange(2, 1, n, 3).getValues();
-  const usados = new Set(filas.map(r => String(r[2]).trim()).filter(Boolean));
+  const usados = new Set(filas.map(r => String(r[2]).trim().toUpperCase()).filter(Boolean));
+  const vistos = new Set();
   let cambio = false;
   filas.forEach(r => {
-    if (String(r[0]).trim() && !String(r[2]).trim()) {
-      let c;
+    let c = String(r[2]).trim().toUpperCase();
+    if (c && vistos.has(c)) c = ''; // fila copiada de otra: necesita su propio código
+    if (String(r[0]).trim() && !c) {
       do { c = codigo(); } while (usados.has(c));
       usados.add(c);
-      r[2] = c;
-      cambio = true;
     }
+    if (c !== String(r[2])) { r[2] = c; cambio = true; }
+    if (c) vistos.add(c);
   });
   if (cambio) sh.getRange(2, 3, n, 1).setValues(filas.map(r => [r[2]]));
 }
