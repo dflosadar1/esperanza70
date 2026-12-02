@@ -429,11 +429,11 @@ body.noscroll{overflow:hidden}
     <h2 class="sheet-t" id="rsvp-t" tabindex="-1">Confirma tu asistencia</h2>
     <form class="rf" id="rsvp-form" novalidate>
       <p class="rf-intro">Te esperamos el sábado 2 de enero a las <span id="r-when">8:00 p. m.</span></p>
-      <p class="rf-need" id="r-need" hidden>Antes de enviar tu mensaje para Panchita, cuéntanos si nos acompañas. Tu mensaje se enviará apenas confirmes.</p>
+      <p class="rf-need" id="r-need" hidden>Cuéntanos si vienes a la fiesta. Si no puedes, marca «No podré ir»: tu mensaje se enviará igual.</p>
       <label for="r-name">Tu nombre</label>
       <input id="r-name" maxlength="80" autocomplete="name" required>
       <fieldset>
-        <legend>¿Nos acompañas?</legend>
+        <legend id="r-legend">¿Nos acompañas?</legend>
         <div class="opts">
           <label class="opt"><input type="radio" name="asiste" value="si" checked><span>Sí, allá estaré</span></label>
           <label class="opt"><input type="radio" name="asiste" value="no"><span>No podré ir</span></label>
@@ -618,7 +618,7 @@ body.noscroll{overflow:hidden}
     if (d === sheet) writeHome.before(writeEl);
     if (d === rsvpDlg && pendingMsg) {
       pendingMsg = false;
-      hint.textContent = 'Para enviar tu mensaje, primero confírmanos si nos acompañas.';
+      hint.textContent = 'Para enviar tu mensaje, primero cuéntanos si nos acompañas (puedes responder que no).';
       hint.className = 'hint err';
     }
     document.body.classList.remove('noscroll');
@@ -672,11 +672,16 @@ body.noscroll{overflow:hidden}
   rForm.addEventListener('change', syncRsvp);
   $('r-minus').addEventListener('click', () => { rPeople.value = Math.max(1, clampP(rPeople.value) - 1); });
   $('r-plus').addEventListener('click', () => { rPeople.value = Math.min(maxP, clampP(rPeople.value) + 1); });
+  let rLabel = 'Enviar confirmación';
   const openRsvp = forMsg => {
     rForm.hidden = false;
     $('rsvp-t').hidden = false;
     $('rsvp-done').hidden = true;
     $('r-need').hidden = !forMsg;
+    $('rsvp-t').textContent = forMsg ? '¿Nos acompañas?' : 'Confirma tu asistencia';
+    $('r-legend').textContent = forMsg ? 'Tu respuesta' : '¿Nos acompañas?';
+    rLabel = forMsg ? 'Enviar respuesta y mensaje' : 'Enviar confirmación';
+    rSend.textContent = rLabel;
     rHint.textContent = '';
     rHint.className = 'hint';
     openDialog(rsvpDlg);
@@ -735,7 +740,7 @@ body.noscroll{overflow:hidden}
       rHint.className = 'hint err';
     } finally {
       rSend.disabled = false;
-      rSend.textContent = 'Enviar confirmación';
+      rSend.textContent = rLabel;
     }
   });
   $('done-msg').addEventListener('click', () => { closeDialog(); goWall(); });
@@ -993,7 +998,7 @@ body.noscroll{overflow:hidden}
     const puestos = Math.max(1, Math.min(20, parseInt(inv.puestos, 10) || 1));
     if (!nombre) return;
     invitado = { nombre, puestos, codigo: code, respondio: !!inv.respondio };
-    if (!invitado.respondio) hint.textContent = 'Antes de enviarlo te pediremos confirmar si nos acompañas.';
+    if (!invitado.respondio) hint.textContent = 'Antes de enviarlo te preguntaremos si nos acompañas. Si no puedes venir, tu mensaje igual le llega a Panchita.';
     maxP = puestos;
     const para = $('e-para');
     para.textContent = 'Para ' + nombre;
