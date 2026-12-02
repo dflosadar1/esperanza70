@@ -69,7 +69,7 @@ function crearHojas() {
   if (!idM) {
     const ss = SpreadsheetApp.create(NOMBRE_MENSAJES);
     const sh = ss.getSheets()[0].setName('Mensajes');
-    sh.appendRow(['Fecha', 'Nombre', 'Mensaje', 'Mostrar']);
+    sh.appendRow(['Fecha', 'Nombre', 'Mensaje', 'Mostrar', 'Código']);
     encabezado(sh);
     sh.setColumnWidth(2, 180);
     sh.setColumnWidth(3, 460);
@@ -182,6 +182,19 @@ function buscarInvitado(props, cod) {
   return { nombre: String(fila[0]).trim(), puestos: Math.max(1, Math.min(20, parseInt(fila[1], 10) || 1)), codigo: c };
 }
 
+/** Última respuesta registrada para un código: {asiste, personas} o null. */
+function respuestaDe(props, codigo) {
+  if (!codigo) return null;
+  const sh = SpreadsheetApp.openById(props.getProperty('ID_CONFIRMACIONES')).getSheetByName('Confirmaciones');
+  const n = sh.getLastRow() - 1;
+  if (n < 1) return null;
+  const filas = sh.getRange(2, 3, n, 5).getValues(); // C ¿Asiste? ... G Código
+  for (let i = filas.length - 1; i >= 0; i--) {
+    if (String(filas[i][4]).trim().toUpperCase() === codigo) return { asiste: String(filas[i][0]), personas: filas[i][1] };
+  }
+  return null;
+}
+
 /** Recibe confirmaciones y mensajes desde la invitación. */
 function doPost(e) {
   const lock = LockService.getScriptLock();
@@ -212,8 +225,9 @@ function doPost(e) {
       const nombre = limpiar(d.nombre, 60);
       const mensaje = limpiar(d.mensaje, 400, true);
       if (!mensaje) return json({ ok: false, error: 'Falta el mensaje' });
+      const inv = buscarInvitado(props, d.codigo);
       const sh = SpreadsheetApp.openById(props.getProperty('ID_MENSAJES')).getSheetByName('Mensajes');
-      sh.appendRow([ahora, texto(nombre), texto(mensaje), true]);
+      sh.appendRow([ahora, texto(nombre), texto(mensaje), true, inv ? inv.codigo : '']);
       sh.getRange(sh.getLastRow(), 4).insertCheckboxes().check();
       return json({ ok: true });
     }
@@ -228,8 +242,8 @@ function doPost(e) {
 
 /**
  * Devuelve los mensajes marcados como "Mostrar" y, si el enlace trae ?i=CÓDIGO,
- * el nombre y los puestos de esa invitación. Nunca devuelve las confirmaciones
- * ni la lista de invitados.
+ * el nombre y los puestos de esa invitación y si ya respondió. Nunca devuelve los
+ * datos de las confirmaciones ni la lista de invitados.
  */
 function doGet(e) {
   try {
@@ -246,7 +260,10 @@ function doGet(e) {
     const cod = e && e.parameter && e.parameter.i;
     if (cod) {
       const inv = buscarInvitado(props, cod);
-      if (inv) salida.invitado = { nombre: inv.nombre, puestos: inv.puestos };
+      if (inv) {
+        const resp = respuestaDe(props, inv.codigo);
+        salida.invitado = { nombre: inv.nombre, puestos: inv.puestos, respondio: !!resp, asiste: resp ? resp.asiste : '' };
+      }
     }
     return json(salida);
   } catch (err) {
